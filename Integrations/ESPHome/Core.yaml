@@ -337,20 +337,6 @@ button:
     id: restart_button
     icon: mdi:power-cycle
     name: "ESP Reboot"
-  - platform: template
-    name: "Firmware Update"
-    id: update_firmware
-    icon: mdi:cloud-download
-    entity_category: config
-    on_press:
-      - logger.log: "Applying firmware update for the selected channel"
-      - delay: 3s
-      - script.execute: apply_ota_source
-      - script.wait: apply_ota_source
-      - script.wait: check_for_update
-      # Give async manifest fetch time to land
-      - delay: 5s
-      - lambda: id(update_http_request).perform(true);
 
 binary_sensor:
   - platform: status
