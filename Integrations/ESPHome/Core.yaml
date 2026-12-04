@@ -5,11 +5,9 @@ substitutions:
   ota_stable_manifest: "${stable_manifest_base}/firmware/manifest.json"
   # Must match the asset build-beta.yml uploads
   ota_beta_manifest: "${beta_manifest_base}/manifest.json"
-  bluetooth_proxy_restore_mode: RESTORE_DEFAULT_OFF
 
 
 packages:
-  wizmote: !include wizmote.yaml
   led_strip: !include led_strip.yaml
   line_in: !include line_in.yaml
 
@@ -21,7 +19,7 @@ esphome:
   min_version: 2026.11.0
   includes:
     - <lwip/dns.h>
-  # List form so package on_boot entries (wizmote.yaml, led_strip.yaml, line_in.yaml) merge
+  # List form so package on_boot entries (led_strip.yaml, line_in.yaml) merge
   on_boot:
     # Below 800 so runTest is restored before it's read
     - priority: 700
@@ -40,7 +38,6 @@ esphome:
             then:
               - lambda: |-
                   id(wifi_1).set_enable_on_boot(false);
-                  id(espnow_component).set_wifi_channel(1);
     # Without a W5500 its task polls a floating bus and panics; after ethernet (250)
     - priority: 200
       then:
@@ -104,16 +101,6 @@ esphome:
                   then:
                     - lambda: "id(ethernet_expected) = false;"
                     - wifi.enable:
-    - priority: -300
-      then:
-        - if:
-            condition:
-              switch.is_on: bluetooth_proxy_switch
-            then:
-              - esp32_ble_tracker.start_scan:
-                  continuous: true
-            else:
-              - esp32_ble_tracker.stop_scan:
 
 ota:
   - platform: esphome
@@ -236,10 +223,6 @@ captive_portal:
 improv_serial:
   id: improv_serial_1
 
-improv_ble:
-  id: esp32_improv_1
-  authorizer: none
-
 esp32:
   variant: ESP32S3
   flash_size: 8MB
@@ -258,10 +241,6 @@ esp32:
       CONFIG_SPIRAM_RODATA: "y"
       CONFIG_SPIRAM_FETCH_INSTRUCTIONS: "y"
 
-      # Allocate BT in PSRAM so internal RAM stays free for audio
-      CONFIG_BT_ALLOCATION_FROM_SPIRAM_FIRST: "y"
-      CONFIG_BT_BLE_DYNAMIC_ENV_MEMORY: "y"
-
       CONFIG_MBEDTLS_EXTERNAL_MEM_ALLOC: "y"
       CONFIG_MBEDTLS_SSL_PROTO_TLS1_3: "y"
 
@@ -273,14 +252,6 @@ esp32:
       CONFIG_LWIP_TCPIP_RECVMBOX_SIZE: "64"
       CONFIG_LWIP_TCP_RECVMBOX_SIZE: "64"
       CONFIG_LWIP_TCP_WND_DEFAULT: "65534"
-
-esp32_ble_tracker:
-  id: ble_tracker
-  scan_parameters:
-    continuous: true
-
-bluetooth_proxy:
-  id: bluetooth_proxy_1
 
 api:
   id: api_1
@@ -440,19 +411,6 @@ switch:
   - platform: factory_reset
     id: factory_reset_switch
     internal: true
-
-  - platform: template
-    name: "Bluetooth Proxy"
-    id: bluetooth_proxy_switch
-    icon: mdi:bluetooth
-    entity_category: "config"
-    restore_mode: ${bluetooth_proxy_restore_mode}
-    optimistic: true
-    on_turn_on:
-      - esp32_ble_tracker.start_scan:
-          continuous: true
-    on_turn_off:
-      - esp32_ble_tracker.stop_scan:
 
 text_sensor:
   - platform: template
@@ -975,7 +933,6 @@ script:
                   - script.execute: wifi_release_radio
 
   - id: wifi_release_radio
-    # Also bounces ESP-NOW so it re-inits standalone for the WizMote
     then:
       - lambda: "id(ethernet_expected) = true;"
       - if:
@@ -993,8 +950,6 @@ script:
                 if (id(captive_portal_1).is_active()) {
                   id(captive_portal_1).end();
                 }
-                id(espnow_component).disable();
-                id(espnow_component).enable();
 
   - id: apply_ota_source
     then:
