@@ -1,10 +1,5 @@
 substitutions:
   version: "26.11.24.2"
-  stable_manifest_base: "https://apolloautomation.github.io/CAST_PRO-1"
-  beta_manifest_base: "https://github.com/ApolloAutomation/CAST_PRO-1/releases/download/beta-fw"
-  ota_stable_manifest: "${stable_manifest_base}/firmware/manifest.json"
-  # Must match the asset build-beta.yml uploads
-  ota_beta_manifest: "${beta_manifest_base}/manifest.json"
 
 
 packages:
@@ -69,9 +64,6 @@ esphome:
             state: "${version}"
     - priority: -100
       then:
-        - script.execute: apply_ota_source
-    - priority: -100
-      then:
         - if:
             condition:
               lambda: "return id(ethernet_expected);"
@@ -105,8 +97,6 @@ esphome:
 ota:
   - platform: esphome
     id: ota_esphome
-  - platform: http_request
-    id: ota_managed
 
 safe_mode:
   id: safe_mode_1
@@ -117,14 +107,6 @@ logger:
   # re-enters lwIP and deadlocks the unit
   logs:
     esp-idf: NONE
-
-update:
-  - platform: http_request
-    id: update_http_request
-    name: Firmware Update
-    source: ${ota_stable_manifest}
-    # Checks go through check_for_update
-    update_interval: never
 
 network:
   id: network_1
@@ -174,7 +156,6 @@ ethernet:
                             - script.execute: wifi_release_radio
         else:
           - lambda: "id(ethernet_expected) = true;"
-    - script.execute: check_for_update
     - component.update: network_connection
   on_disconnect:
     - script.stop: ethernet_takeover
@@ -189,7 +170,6 @@ wifi:
   id: wifi_1
   on_connect:
     - lambda: "id(wifi_provisioned) = true;"
-    - script.execute: check_for_update
   on_disconnect:
     # Release WiFi before its 90s fallback hotspot can start
     - if:
@@ -318,14 +298,6 @@ web_server:
   id: web_server_1
   port: 80
   version: 3
-
-http_request:
-  id: http_request_1
-  verify_ssl: true
-  # Fits GitHub's ~3.6KB CSP redirect header
-  buffer_size_rx: 5120
-  # Fits GitHub's long signed redirect URL
-  buffer_size_tx: 2048
 
 i2c:
   sda: GPIO47
@@ -519,21 +491,6 @@ number:
     initial_value: 100
 
 select:
-  - platform: template
-    id: firmware_channel
-    name: "Firmware Channel"
-    icon: "mdi:source-branch"
-    entity_category: config
-    optimistic: true
-    restore_value: true
-    options:
-      - "Stable"
-      - "Beta"
-    initial_option: "Stable"
-    on_value:
-      then:
-        - script.execute: apply_ota_source
-
   - platform: template
     id: audio_output
     name: "Audio Output"
@@ -799,24 +756,7 @@ interval:
               source->handle_command(media_source::MediaSourceCommand::STOP);
           }
 
-  - interval: 6h
-    then:
-      - script.execute: check_for_update
-
 script:
-  # A check needs ~24 KB of internal RAM, 8 KB of it in one block; HA playback on optical can leave less, so wait,
-  # and let a starting Line In stream take its RAM first
-  - id: check_for_update
-    mode: restart
-    then:
-      - wait_until:
-          condition:
-            lambda: |-
-              return !(id(sendspin_hub)->is_source_streaming() && !id(line_in_adc).is_running()) &&
-                     heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= 32768 &&
-                     heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT) >= 10240;
-      - component.update: update_http_request
-
   # Moves everything to Ethernet once stable and idle
   - id: ethernet_takeover
     mode: restart
@@ -937,14 +877,6 @@ script:
                   id(captive_portal_1).end();
                 }
 
-  - id: apply_ota_source
-    then:
-      - lambda: |-
-          const bool beta = id(firmware_channel).current_option() == "Beta";
-          const char *url = beta ? "${ota_beta_manifest}" : "${ota_stable_manifest}";
-          ESP_LOGI("firmware", "OTA manifest set to: %s", url);
-          id(update_http_request).set_source_url(url);
-      - script.execute: check_for_update
   - id: statusCheck
     then:
       - if:

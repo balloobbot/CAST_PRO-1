@@ -327,7 +327,7 @@ interval:
               }
             }
           } else if (idle && now - idle_since >= 5000 && (!failed || now - failed_at >= 600000) &&
-                     id(line_in_adc).is_stopped() && !id(check_for_update).is_running() &&
+                     id(line_in_adc).is_stopped() &&
                      (id(wifi_1).is_disabled() || !id(wifi_recovery_probe).is_running()) &&
                      xTaskGetHandle("update_task") == nullptr &&
                      free_ram >= 65536 &&
