@@ -370,6 +370,11 @@ switch:
     id: factory_reset_switch
     internal: true
 
+  - platform: sendspin
+    id: sendspin_unpaired_access
+    type: unpaired_access
+    name: "Sendspin Unpaired Access"
+
 text_sensor:
   - platform: template
     name: "Network Connection"
@@ -413,6 +418,11 @@ text_sensor:
     id: sendspin_album
     type: album
     name: Album
+
+  - platform: sendspin
+    id: sendspin_pairing_code
+    type: pairing_code
+    name: "Sendspin Pairing Code"
 
   - platform: version
     id: esphome_version_sensor
