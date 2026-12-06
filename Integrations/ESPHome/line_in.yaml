@@ -273,6 +273,30 @@ interval:
             id(line_in_clipping).publish_state(false);
           }
 
+  # TEMPORARY DIAGNOSTIC
+  - interval: 10s
+    then:
+      - lambda: |-
+          auto st = [](auto *s) { return (int) s->get_state(); };
+          ESP_LOGI("line_in_diag",
+                   "det=%d strm=%d holding=%d adc_run=%d adc_stop=%d ext=%d grp=%d ss=%d http=%d/%d ann=%d/%d "
+                   "rs=%d/%d mix=%d/%d out=%s rt_spdif=%d rt_stop=%d spdif_stop=%d dac_stop=%d wifi_dis=%d probe=%d "
+                   "upd=%d free=%u big=%u ram_ok=%d",
+                   id(line_in_signal_detection).state, id(sendspin_hub)->is_source_streaming(),
+                   id(line_sense_holding), id(line_in_adc).is_running(), id(line_in_adc).is_stopped(),
+                   (int) id(external_media_player).state, (int) id(sendspin_group_media_player).state,
+                   st(id(sendspin_source)), st(id(http_media_source)), id(http_media_source)->is_idle(),
+                   st(id(http_announcement_source)), id(http_announcement_source)->is_idle(),
+                   id(media_resampling_speaker).is_stopped(), id(announcement_resampling_speaker).is_stopped(),
+                   id(media_mixer_input).is_stopped(), id(announcement_mixer_input).is_stopped(),
+                   id(audio_output).current_option().c_str(),
+                   id(output_router).get_active_output() == id(spdif_speaker), id(output_router).is_stopped(),
+                   id(spdif_speaker).is_stopped(), id(dac_speaker).is_stopped(), id(wifi_1).is_disabled(),
+                   id(wifi_recovery_probe).is_running(), xTaskGetHandle("update_task") != nullptr,
+                   (unsigned) heap_caps_get_free_size(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                   (unsigned) heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL | MALLOC_CAP_8BIT),
+                   id(line_in_ram_ok)());
+
   # Listens while idle only on Optical, where the analog DAC never needs the ADC's port, and gives the port back as
   # soon as anything plays. Only changes are sent to Music Assistant
   - id: line_in_signal_monitor
